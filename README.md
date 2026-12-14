@@ -1,20 +1,20 @@
 # Gym Buddy
 
-An offline-first workout companion for Android, with a web version from the same code (iOS later). It logs every
+An offline-first workout companion for Android, with a web version from the same code (iOS: see docs/IOS.md). It logs every
 set, shows a demo for each exercise (a drawn figure, line drawings, photos, videos and an interactive 3D muscle
 figure), swaps exercises when a machine isn't free, fits plans to your goal, place, days a week, gender, age and
 diet, and nudges you to keep going. Nothing needs an account: all data stays on the phone.
 
-- **Android app:** download `gym-buddy.apk` from the [latest release](https://github.com/mahikshith/workout/releases/tag/latest)
+- **Android app:** download `gym-buddy.apk` from the [latest release](https://github.com/SRIMANSATWIK/GymBuddy/releases/tag/latest)
   and open it on your phone (allow installs from your browser when Android asks). Every push to `main` rebuilds it.
-- **Web version:** https://mahikshith.github.io/workout/ (rebuilt from `main` too).
+- **Web version:** https://srimansatwik.github.io/GymBuddy/ (rebuilt from `main` too).
 
 ## Quick start for developers
 
 You need Node.js 22 (the version CI uses) and git.
 
 ```bash
-git clone https://github.com/<you>/workout.git   # your fork, see CONTRIBUTING.md
+git clone https://github.com/<you>/GymBuddy.git   # your fork, see CONTRIBUTING.md
 cd workout
 npm install --legacy-peer-deps
 npm run web                                       # opens the web version at http://localhost:8081

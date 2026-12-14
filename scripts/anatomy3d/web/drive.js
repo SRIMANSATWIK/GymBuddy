@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { L, R as RAD, base, solve, phase, cycleSeconds, anchorOf, guideOf, NB } from '../../../src/data/poses.ts';
 import { Rx, Ry, Rz, mul, I } from './moves.js';
+import { makeRope } from './rope.js';
 
 // app muscle names -> the figure's muscle groups
 const GROUPS = {
@@ -211,6 +212,39 @@ export function makeDriven(spec, J, seg, meta = {}) {
   const stick = (r, m, parent = g) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 18), m); parent.add(s); s.put = (a, c) => { const d = c.clone().sub(a), l = d.length() || 1; s.position.copy(a).add(c).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / l)); s.scale.set(1, l, 1); }; return s; };
   const ball = (r, m) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), m); g.add(s); return s; };
   const slab = (w, d, h, m, x, y, z, rx = 0) => { const s = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), m); s.position.set(x, y, z); s.rotation.x = rx * Math.PI / 180; g.add(s); return s; };
+  // a smooth tube of radius r through a chain of `count` points (a rope), one mesh moved in place every frame by
+  // `set(P)`, P = x, y, z of each point. A curve through the points gives it 3 rings per link, each turned along the
+  // tube without twisting. It stays out of the camera's framing (noFit): a long rope running off to its anchor must not
+  // shrink the figure.
+  const tube = (count, r, m) => {
+    const S = 3, K = 10, rings = (count - 1) * S + 1, pos = new Float32Array(rings * K * 3), nor = new Float32Array(rings * K * 3), idx = [];
+    for (let i = 0; i + 1 < rings; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + (k + 1) % K; idx.push(a, b, a + K, b, b + K, a + K); }
+    const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
+    const s = new THREE.Mesh(geo, m); s.frustumCulled = false; s.userData.noFit = true; g.add(s);
+    const C = new Float64Array(rings * 3), T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), n = count - 1;
+    const cs = Array.from({ length: K }, (_, k) => Math.cos(2 * Math.PI * k / K)), sn = Array.from({ length: K }, (_, k) => Math.sin(2 * Math.PI * k / K));
+    s.set = (P) => {
+      const at = (i, k) => (i < 0 ? 2 * P[k] - P[3 + k] : i > n ? 2 * P[n * 3 + k] - P[n * 3 - 3 + k] : P[i * 3 + k]); // one point past either end, in line
+      for (let i = 0, q = 0; i < n; i++) for (let j = 0; j < S; j++, q++) { // Catmull-Rom curve through the points
+        const u = j / S, u2 = u * u, u3 = u2 * u;
+        for (let k = 0; k < 3; k++) { const p0 = at(i - 1, k), p1 = at(i, k), p2 = at(i + 1, k), p3 = at(i + 2, k); C[q * 3 + k] = 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (3 * p1 - p0 - 3 * p2 + p3) * u3); }
+      }
+      for (let k = 0; k < 3; k++) C[(rings - 1) * 3 + k] = P[n * 3 + k];
+      for (let q = 0; q < rings; q++) {
+        const a = Math.max(0, q - 1) * 3, c = Math.min(rings - 1, q + 1) * 3;
+        T.set(C[c] - C[a], C[c + 1] - C[a + 1], C[c + 2] - C[a + 2]).normalize();
+        if (q === 0) N.set(0, 0, 1);
+        N.addScaledVector(T, -N.dot(T)); if (N.lengthSq() < 1e-6) N.set(1, 0, 0).addScaledVector(T, -T.x); N.normalize(); B.crossVectors(T, N);
+        for (let k = 0; k < K; k++) {
+          const o = (q * K + k) * 3, x = cs[k] * N.x + sn[k] * B.x, y = cs[k] * N.y + sn[k] * B.y, z = cs[k] * N.z + sn[k] * B.z;
+          nor[o] = x; nor[o + 1] = y; nor[o + 2] = z; pos[o] = C[q * 3] + r * x; pos[o + 1] = C[q * 3 + 1] + r * y; pos[o + 2] = C[q * 3 + 2] + r * z;
+        }
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true;
+    };
+    return s;
+  };
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
   // the middle of the closed hand
   // the middle of the closed hand, and the way a handle held in it runs
@@ -218,7 +252,7 @@ export function makeDriven(spec, J, seg, meta = {}) {
   const handle = (s) => (meta.curl ? new THREE.Vector3(...meta.curl[s]).applyMatrix4(seg().R[s + 'hand']).normalize() : across.clone());
   const foreDir = (s) => { const { p } = seg(); return p[s + 'hand'].clone().sub(p[s + 'fore']).normalize(); };
   const hands = pose.one ? ['R'] : ['R', 'L'];
-  const movers = []; let barAt = null;
+  const movers = []; let barAt = null, ropeNodes = null; // ropeNodes: the simulated ropes' points, for checks (window.ropes)
   const across = front ? Y : X; // the way a handle points: across the body in side view
 
   if (pose.prop === 'dumbbell' && pose.clasp && !front) { // one dumbbell held by its ends in both hands
@@ -277,6 +311,38 @@ export function makeDriven(spec, J, seg, meta = {}) {
         const a = grip('R'), c = grip('L'), ax = c.clone().sub(a), w = ax.length(); ax.normalize(); const m = a.clone().add(c).multiplyScalar(0.5), pp = last.p; th = pp >= prev ? Math.PI * pp : 2 * Math.PI - Math.PI * pp; prev = pp;
         const d = new THREE.Vector3(0, -Math.sin(th), Math.cos(th)), R0 = m.z + 40, pt = (u) => m.clone().addScaledVector(ax, -Math.cos(Math.PI * u) * (w / 2 + 60 * Math.sin(Math.PI * u))).addScaledVector(d, R0 * Math.sin(Math.PI * u));
         parts.forEach((s, i) => s.put(pt(i / N), pt((i + 1) / N)));
+      });
+    } else if (cord.wave) {
+      // a battle rope: one long heavy rope folded round a post on the floor 3 m ahead, an end in each hand. Each half is a
+      // chain (rope.js) whose first point the hand drives, so the waves the arms make run down it to the post, in turn
+      // when the arms take turns. The figure moves in slow motion (a 3D repeat of `per` seconds stands for a real stroke
+      // of about 0.4 s), and so does the rope: its gravity is scaled by (0.4 / per)², which makes waves of about the
+      // length a real rope shows. Movers get the step of the figure's clock: 0 while paused, smaller in Slow.
+      const per = cycleSeconds(pose) * tempo, gravity = 9810 * Math.max(0.15, Math.min(1, (0.4 / per) ** 2)), LINKS = 28;
+      const halves = hands.map((s) => ({ s, rope: makeRope({ links: LINKS, radius: rad, gravity }), mesh: tube(LINKS + 1, rad, ropeM), hand: null, end: null }));
+      ropeNodes = () => halves.map((h) => Array.from({ length: LINKS + 1 }, (_, i) => [h.rope.P[i * 3], h.rope.P[i * 3 + 1], h.rope.P[i * 3 + 2]]));
+      movers.push((dt) => {
+        if (!halves[0].end) { // the post, placed once from where the hands start; each half laid out and left to come to rest
+          const m = new THREE.Vector3(); halves.forEach((h) => m.add(grip(h.s))); m.multiplyScalar(1 / halves.length);
+          const post = new THREE.Vector3(0, m.y - 3000, 0), z = rad + 40, far = (o) => { o.userData.noFit = true; return o; }; // out of the framing, like the rope
+          far(slab(220, 220, 24, steel, post.x, post.y, 12)); far(stick(30, steel)).put(post, post.clone().setZ(300));
+          // each half is 250 mm longer than the way to its hand at the hand's farthest point back in the move (the 2D
+          // solver says how much further back than now that is), so it never pulls taut
+          const o0 = solve(pose, b, 0), back = (s) => (front ? 0 : Math.max(0, ...[0.25, 0.5, 0.75, 1].map((p) => (o0['wr' + LIMB[s].n][0] - solve(pose, b, p)['wr' + LIMB[s].n][0]) * U)));
+          for (const h of halves) {
+            h.hand = grip(h.s); h.end = new THREE.Vector3((h.s === 'L' ? 1 : -1) * (30 + rad), post.y, z);
+            h.rope.lay(h.hand, h.end, Math.hypot(h.end.x - h.hand.x, h.end.y - h.hand.y) + back(h.s) + 250); h.rope.settle(h.hand, h.end);
+            far(ball(rad, ropeM)).position.copy(h.end);
+          }
+          if (halves.length > 1) far(stick(rad, ropeM)).put(halves[0].end, halves[1].end); // round the back of the post
+        }
+        for (const h of halves) {
+          const a = grip(h.s);
+          if (dt > 0) h.rope.step(dt, h.hand, a, h.end);
+          else if (a.distanceToSquared(h.hand) > 1) h.rope.settle(a, h.end); // held still at another point of the move (hold, picture sheets)
+          if (!h.rope.ok()) { h.rope.lay(a, h.end, h.rope.length); h.rope.settle(a, h.end); } // never left broken
+          h.hand.copy(a); h.mesh.set(h.rope.P);
+        }
       });
     } else {
       // what the cord is tied to: one point per cord, and the hand hardware drawn around it
@@ -452,7 +518,9 @@ export function makeDriven(spec, J, seg, meta = {}) {
     primary: groups(spec.primary), secondary: groups(spec.secondary).filter((x) => !groups(spec.primary).includes(x)),
     per: cycleSeconds(pose) * tempo, phase: (t) => phase(pose, t)[0], keepProps: true,
     pose: pose3,
-    props: () => { if (!built) { built = true; still.forEach((f) => f()); } movers.forEach((f) => f()); return g; },
+    // dt: how far the figure's clock moved since the last call (0 when paused or held), for what moves by itself (ropes)
+    props: (_, dt = 0) => { if (!built) { built = true; still.forEach((f) => f()); } movers.forEach((f) => f(dt)); return g; },
+    live: !!ropeNodes, ropes: () => (ropeNodes ? ropeNodes() : []), // live: props must run every frame while playing
     shots: [{ az: pose.az != null ? pose.az : mat ? -20 : front ? (pose.tilt ? -52 : -16) : pose.twist || pose.splay || pose.swing ? -40 : -62, el: pose.el != null ? pose.el : mat ? 1.3 : 0.2, zoom: 1, f: 0 }],
     reads, key: gd.label.key, level: across.clone().cross(Z), // the level line in the plane the body moves in
   };

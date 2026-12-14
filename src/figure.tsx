@@ -5,8 +5,8 @@ import Animated, {
 import Svg, { Defs, G, Line, LinearGradient, Path, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { RED, SOFT } from './body';
 import {
-  anchorOf, angle, arm, at, base, cap, circ, crankPrims, cycleSeconds, FRONT_M, gearPrims, guideOf, L, leg, n2, NB, NECK, phase, primPath, scenery,
-  shadowOf, SIDE_M, sledAt, solve, spindle, torso, viewBox, type Key, type MuscleSpec, type Pose, type Pts, type Seg,
+  anchorOf, angle, arm, at, base, cap, circ, crankPrims, cycleSeconds, FRONT_M, gearPrims, guideOf, handAt, L, leg, n2, NB, NECK, phase, primPath,
+  ropePath, scenery, shadowOf, SIDE_M, sledAt, solve, spindle, torso, viewBox, type Key, type MuscleSpec, type Pose, type Pts, type Seg,
 } from './data/poses';
 import { c, f } from './theme';
 
@@ -17,7 +17,7 @@ import { c, f } from './theme';
 
 const APath = Animated.createAnimatedComponent(Path);
 const AG = Animated.createAnimatedComponent(G);
-type Frame = { o: Pts; g: number; p: number; breath: number; shadow: [number, number, number] };
+type Frame = { o: Pts; g: number; p: number; t: number; breath: number; shadow: [number, number, number] }; // t: time in the repeat, 0..1
 type FV = { readonly value: Frame };
 
 const BODY = { near: ['url(#__N)', '#9A9AA2'], far: ['url(#__F)', '#5A5A62'] } as const;
@@ -59,7 +59,7 @@ export function Figure({ pose, primary, secondary, height, width, paused }: {
     const breath = pose.pace === 'cycle' ? 0 : Math.sin(2 * Math.PI * tt * (pose.pace === 'hold' ? 2 : 1));
     const nod = Math.max(-6, Math.min(6, (lag - p) * (pose.end.spine - pose.start.spine))); // the head trails the torso
     const o = solve(pose, b, p, breath, nod);
-    return { o, g, p, breath, shadow: shadowOf(o) };
+    return { o, g, p, t: tt, breath, shadow: shadowOf(o) };
   });
 
   const box = useMemo(() => viewBox(pose, b), [pose, b]);
@@ -96,7 +96,7 @@ export function Figure({ pose, primary, secondary, height, width, paused }: {
     </>
   );
   const hand = (n: 0 | 1) => <Dot key={'hand' + n} fr={fr} k={`wr${n}` as Key} r={3} fill={tone(n)[0].replace('__', uid)} stroke={tone(n)[1]} />;
-  const gear = (n: 0 | 1) => (n === 1 && pose.one ? null : <Gear key={'gear' + n} fr={fr} pose={pose} b={b} n={n} />);
+  const gear = (n: 0 | 1) => (n === 1 && pose.one ? null : pose.cord?.wave ? <Rope key={'rope' + n} fr={fr} pose={pose} b={b} n={n} /> : <Gear key={'gear' + n} fr={fr} pose={pose} b={b} n={n} />);
   const flat = pose.ground !== 'hang' && pose.ground !== 'mat';
   const axis = pose.guide?.axis ?? (['pelvis', 'neck'] as [Key, Key]);
 
@@ -289,6 +289,15 @@ function Gear({ fr, pose, b, n }: { fr: FV; pose: Pose; b: Pts; n: 0 | 1 }) {
   if ((!pose.prop || pose.prop === 'none' || pose.prop === 'bar') && !ball) return null;
   if (pose.prop === 'band') return <APath animatedProps={ap} fill="none" stroke={BAND} strokeOpacity={0.85} strokeWidth={1.1} strokeLinecap="round" />;
   return <APath animatedProps={ap} fill={GEAR.fill} stroke={GEAR.stroke} strokeWidth={0.8} />;
+}
+
+// A battle rope (`cord.wave`): the line from hand n to the anchor, with the waves the arm sends down it (geometry in
+// poses.ts). Both halves of the rope run to the one anchor; the far half is drawn behind the body, fainter.
+function Rope({ fr, pose, b, n }: { fr: FV; pose: Pose; b: Pts; n: 0 | 1 }) {
+  const anchor = useMemo(() => anchorOf(pose, b, 0), [pose, b]);
+  const ends = useMemo(() => [handAt(pose, solve(pose, b, 0), n, 0), handAt(pose, solve(pose, b, 1), n, 1)], [pose, b, n]);
+  const ap = useAnimatedProps(() => ({ d: anchor ? ropePath(pose, fr.value.o, n, fr.value.t, anchor, ends) : '' }));
+  return <APath animatedProps={ap} fill="none" stroke={BAND} strokeOpacity={n ? 0.5 : 0.85} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />;
 }
 
 

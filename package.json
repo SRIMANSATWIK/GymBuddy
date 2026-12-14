@@ -9,7 +9,11 @@
     "typecheck": "tsc --noEmit",
     "check": "node scripts/check.mjs",
     "data": "node scripts/build-exercises.mjs",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "ios": "expo start --ios",
+    "build:ios:sim": "eas build -p ios --profile simulator",
+    "build:ios": "eas build -p ios --profile preview",
+    "build:ios:store": "eas build -p ios --profile production"
   },
   "dependencies": {
     "@expo-google-fonts/anton": "^0.4.1",

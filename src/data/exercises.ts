@@ -22,7 +22,7 @@ export const byId: Record<string, Exercise> = Object.fromEntries(exercises.map((
 
 // Media is mirrored to the app's own GitHub Pages site by scripts/media.mjs (one fast CDN, no hotlink limits).
 // `origin()` maps a mirrored URL back to where it came from, used when the mirror fails.
-export const MEDIA = 'https://mahikshith.github.io/workout/media/';
+export const MEDIA = 'https://srimansatwik.github.io/GymBuddy/media/';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 // Pinned commit, same as scripts/build-exercises.mjs. White line art (CC BY-SA 4.0), drawn for dark backgrounds.
 const WG = 'https://cdn.jsdelivr.net/gh/bryllim/workout-guide@aac599224bb9780305239607ef98540b7e0ce389/packages/workout-guide/assets/';

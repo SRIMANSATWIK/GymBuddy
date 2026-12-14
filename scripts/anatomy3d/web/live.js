@@ -133,9 +133,10 @@ function measure() {
   // fills a tall pane from top to bottom whichever way the user turns it
   const fitTo = (bx) => { const sz = bx.getSize(new THREE.Vector3()); bx.getCenter(centre); fitBox = sz.clone().multiplyScalar(0.5); halfH = sz.z / 2; rxy = Math.hypot(sz.x, sz.y) / 2; radius = Math.max(sz.length() / 2, sz.z / 1.5); };
   fitTo(box);
-  // make some room for the equipment too, but keep the body large: a barbell may run a little off the picture
+  // make some room for the equipment too, but keep the body large: a barbell may run a little off the picture, and what
+  // is marked noFit (a battle rope running off to its anchor metres away) is left out
   if (ex.props) {
-    solve(ex.pose(0)); const pb = new THREE.Box3().setFromObject(ex.props(ex.pose(0)));
+    solve(ex.pose(0)); const pb = new THREE.Box3(); ex.props(ex.pose(0)).traverse((o) => { if (o.isMesh && !o.userData.noFit) pb.expandByObject(o); });
     if (!pb.isEmpty()) { const f0 = fitBox.clone(), c0 = centre.clone(); fitTo(box.clone().union(pb)); centre.lerp(c0, 0.5); fitBox.set(Math.min(fitBox.x, f0.x * 1.3), Math.min(fitBox.y, f0.y * 1.3), Math.min(fitBox.z, f0.z * 1.2)); }
   }
   shadow.position.set(centre.x, centre.y + 20, (meta.ground ?? 0) + 1); shadow.scale.set(1100, 900, 1);
@@ -239,6 +240,7 @@ window.hold = (p, az, el, zoom) => { dirty = 3; playing = false; ex.phase = () =
 window.show = (sp) => { props.traverse((o) => o.geometry?.dispose()); props.clear(); ex = makeDriven(sp, J, () => segOut, meta); mark(); measure(); Object.assign(HOME, { az: ex.shots[0].az, el: Math.atan(ex.shots[0].el) * 180 / Math.PI }); Object.assign(view, HOME); PER = ex.per || 5.44; clock = 0; lastT = -1; goal = null; };
 window.look = (j, r) => { centre.copy(segOut.p[j]); radius = r; fitBox = new THREE.Vector3(r, r, r).multiplyScalar(0.6); dirty = 3; };
 window.joints = () => Object.fromEntries(Object.entries(segOut.p).map(([k, q]) => [k, [Math.round(q.x), Math.round(q.y), Math.round(q.z)]]));
+window.ropes = () => (ex.ropes ? ex.ropes() : []); // the points of each simulated rope (battle ropes), hand first, in millimetres
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (document.hidden || !W) return;
@@ -246,7 +248,9 @@ function frame(now) {
   if (playing) clock += dt * (slow ? 0.4 : 1);
   const ph = (clock % PER) / PER, e = (x) => x * x * (3 - 2 * x), t = ex.phase ? ex.phase(ph) : ph < 0.37 ? e(ph / 0.37) : ph < 0.445 ? 1 : ph < 0.815 ? 1 - e((ph - 0.445) / 0.37) : 0;
   const pose = ex.pose(t); solve(pose);
-  if (ex.props && t !== lastT) { const g = ex.props(pose); if (g.parent !== props) { props.traverse((o) => o.geometry?.dispose()); props.clear(); props.add(g); } }
+  // props get the step of the figure's clock (0 when paused, smaller in Slow); a rope that moves by itself (ex.live)
+  // needs every frame while playing, even when the pose holds still
+  if (ex.props && (t !== lastT || (ex.live && playing))) { const g = ex.props(pose, playing ? dt * (slow ? 0.4 : 1) : 0); if (g.parent !== props) { props.traverse((o) => o.geometry?.dispose()); props.clear(); props.add(g); } }
   lastT = t;
   pri.copy(DEEP).lerp(HOT, 0.5 - 0.5 * Math.cos(2 * Math.PI * now / 880));
   if (goal) { const k = 1 - Math.exp(-dt * 7); view.az = lerp(view.az, goal.az, k); view.el = lerp(view.el, goal.el, k); view.zoom = lerp(view.zoom, goal.zoom, k); if (Math.abs(view.az - goal.az) < 0.2 && Math.abs(view.zoom - goal.zoom) < 0.004) goal = null; }

@@ -89,6 +89,10 @@ export type Cord = {
   tail?: boolean; // the rope hangs on down to the floor
   bare?: boolean; // no pulley post
   wide?: number; // how far a bar sticks out past the hands
+  // battle ropes: a heavy rope folded round a post on the floor far ahead, an end in each hand. The 3D view simulates it and
+  // the flat figure draws its waves; both come from the hands' own movement, so alternating waves, double slams or circles
+  // need only the arm movement in the pose.
+  wave?: boolean;
 };
 // Form guide: a faint alignment line through two points, and an angle arc at a joint at the key position (`at`, default the end).
 export type Guide = { joint?: 'hp0' | 'kn0' | 'an0' | 'sh0' | 'el0'; axis?: [Key, Key]; at?: 0 | 1 };
@@ -1469,7 +1473,7 @@ const cb = (on: Cord['on'], to?: [number, number, number], more: Cord = {}): Cor
 const CORDS: [RegExp, Cord][] = [
   [/rope climb/, { kind: 'rope', on: 'both', to: [0, 0, 190], tail: true }],
   [/rope jumping|jump rope|skipping rope/, { kind: 'rope', on: 'skip' }],
-  [/battling ropes/, { kind: 'rope', on: 'hands' }],
+  [/battling ropes/, { kind: 'rope', on: 'hands', wave: true }],
   [/suspended (fallout|push-up)/, { kind: 'strap', on: 'hands', to: [0, 0, 190] }],
   [/suspended reverse crunch/, { kind: 'strap', on: 'feet', to: [0, 0, 190] }],
   [/suspended split squat/, { kind: 'strap', on: 'ankleL', to: [0, 0, 190] }],
@@ -1635,6 +1639,26 @@ export function gearPrims(pose: Pose, o: Pts, n: 0 | 1, p: number, anchor: [numb
       return n === 0 && front ? [[o.wr0[0], o.wr0[1], o.wr1[0], o.wr1[1], 0]] : [];
   }
   return [];
+}
+// A battle rope (`cord.wave`) in the flat figure: the band line from hand n to the anchor, carrying the waves the arm
+// sends down it. The point s along the rope (0 = hand, 1 = anchor) is as high as the hand was ROPE_WAVES * s of a
+// repeat earlier, fading out toward the anchor, so the waves follow the arm's swing and run away from the hand. The
+// waves are up and down only, so the line never folds back. t = time in the repeat (0..1), ends = where the hand is at
+// the start and at the end of the move.
+const ROPE_WAVES = 1.5;
+export function ropePath(pose: Pose, o: Pts, n: 0 | 1, t: number, anchor: [number, number], ends: [number, number][]) {
+  'worklet';
+  const w = n ? o.wr1 : o.wr0, rise = ends[1][1] - ends[0][1]; // how far the arm moves the hand up or down
+  const now = phase(pose, t)[0];
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 24; i++) {
+    const s = i / 24, then = phase(pose, (t - ROPE_WAVES * s + 4) % 1)[0];
+    const off = (1 - s) * rise * (then - now), sag = 12 * s * (1 - s); // the heavy rope also hangs a little
+    pts.push([w[0] + (anchor[0] - w[0]) * s, w[1] + (anchor[1] - w[1]) * s + off + sag]);
+  }
+  let d = `M${n2(pts[0])}`; // a smooth line: curves through each point to the middle of the next pair
+  for (let i = 1; i < pts.length - 1; i++) d += `Q${n2(pts[i])} ${n2([(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2])}`;
+  return d + `L${n2(pts[pts.length - 1])}`;
 }
 
 // Fixed things, placed from the start pose: bench, box, wall, bar, treadmill, sloped ground. `d` is the path, `ext`

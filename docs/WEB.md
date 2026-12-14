@@ -31,7 +31,7 @@ the phone layout. `npx expo start` (without `--web`) starts the same server and 
 First launch opens setup. To skip it while working on other screens, run this in the browser console and reload:
 
 ```js
-localStorage.setItem('gym-buddy', JSON.stringify({ state: { setupSkipped: true, planStart: new Date().toISOString().slice(0, 10) }, version: 6 }));
+localStorage.setItem('gym-buddy', JSON.stringify({ state: { setupSkipped: true, planStart: Date.now() }, version: 6 }));
 ```
 
 All saved data lives in `localStorage` under `gym-buddy` on the web (AsyncStorage on the phone). Clear it to start over.

@@ -5,14 +5,14 @@ house rules.
 
 ## Get the code
 
-If you have write access to `mahikshith/workout`, clone it directly. Otherwise fork it first:
+If you have write access to `SRIMANSATWIK/GymBuddy`, clone it directly. Otherwise fork it first:
 
-1. On https://github.com/mahikshith/workout press **Fork**.
+1. On https://github.com/SRIMANSATWIK/GymBuddy press **Fork**.
 2. Clone your fork and add the original as `upstream`:
    ```bash
-   git clone https://github.com/<you>/workout.git
+   git clone https://github.com/<you>/GymBuddy.git
    cd workout
-   git remote add upstream https://github.com/mahikshith/workout.git
+   git remote add upstream https://github.com/SRIMANSATWIK/GymBuddy.git
    npm install --legacy-peer-deps
    ```
 3. Keep your fork current:

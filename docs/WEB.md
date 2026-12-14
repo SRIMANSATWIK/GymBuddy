@@ -62,25 +62,25 @@ npx serve -s dist -l 5055     # then open http://localhost:5055
 To serve it from a sub-path (as on GitHub Pages), set the base URL when you build:
 
 ```bash
-EXPO_BASE_URL=/workout npx expo export -p web
+EXPO_BASE_URL=/GymBuddy npx expo export -p web
 ```
 
 `app.config.js` reads `EXPO_BASE_URL`. Use your repository's name as the path.
 
 ## Deploy (GitHub Pages)
 
-`.github/workflows/build.yml` does it on every push to `main`: the `web` job exports with `EXPO_BASE_URL=/workout`,
+`.github/workflows/build.yml` does it on every push to `main`: the `web` job exports with `EXPO_BASE_URL=/GymBuddy`,
 copies `index.html` to `404.html` (so deep links work), mirrors the exercise photos and videos into `dist/media`
-(`scripts/media.mjs`), and publishes to Pages. The live site is https://mahikshith.github.io/workout/.
+(`scripts/media.mjs`), and publishes to Pages. The live site is https://srimansatwik.github.io/GymBuddy/.
 
 In a fork:
 
 1. Settings, Pages, Source: **GitHub Actions**.
-2. If your repository is not called `workout`, change `EXPO_BASE_URL: /workout` in `build.yml` to `/<your-repo-name>`.
+2. If your repository is not called `GymBuddy`, change `EXPO_BASE_URL: /GymBuddy` in `build.yml` to `/<your-repo-name>`.
 3. The app loads exercise photos and videos from `MEDIA` in `src/data/exercises.ts`
-   (`https://mahikshith.github.io/workout/media/`) and videos from this repository's `media` release
-   (`src/data/videos.json`). They keep working from the original site; point them at your own Pages site if you want
-   your fork to stand alone, and run the **Media** workflow once (Actions, Media, Run workflow) to make your own
-   `media` release.
+   (this repository's Pages site, filled by the `web` job) and videos from this repository's `media` release
+   (`src/data/videos.json`). Until Pages is on, photos fall back to their original public sources by themselves.
+   Note: the wger.de source links the Media workflow reads are dead (404), so it cannot rebuild the videos; the 40
+   clips in the release were copied from the earlier conversions. Do not delete that release.
 
 Any static host works too: upload `dist/` and send unknown paths to `index.html`.

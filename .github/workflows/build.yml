@@ -38,7 +38,7 @@ jobs:
         with: { node-version: 22 }
       - run: bash scripts/ci.sh npm install --no-audit --no-fund --legacy-peer-deps
       - run: bash scripts/ci.sh npx expo export -p web
-        env: { EXPO_BASE_URL: /workout }
+        env: { EXPO_BASE_URL: /GymBuddy }
       - run: cp dist/index.html dist/404.html
       - run: node scripts/media.mjs dist/media
       - uses: actions/configure-pages@v5

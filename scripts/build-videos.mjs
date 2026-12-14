@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const API = 'https://wger.de/api/v2/';
-const REL = 'https://github.com/mahikshith/workout/releases/download/media/';
+const REL = 'https://github.com/SRIMANSATWIK/GymBuddy/releases/download/media/';
 const CC_BY_SA_4 = 2; // wger licence id
 
 // wger exercise id -> our id, checked against wger's English name, description and equipment.

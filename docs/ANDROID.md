@@ -2,7 +2,7 @@
 
 The Android app is built from the same code as the web version. The `android/` folder is **not** in git: Expo
 generates it from `app.json` and the config plugins (`npx expo prebuild`). Never edit `android/` by hand; change
-`app.json` or a config plugin instead. App id: `com.mahikshith.gymbuddy`. Minimum Android: 8.0 (API 26).
+`app.json` or a config plugin instead. App id: `com.srimansatwik.gymbuddy`. Minimum Android: 8.0 (API 26).
 
 What was checked on 2026-12-07: `npx expo prebuild --platform android --no-install` generates the native project
 cleanly, and the last CI build on `main` produced the APK. A local Gradle build and installing on a phone were
@@ -11,7 +11,7 @@ cleanly, and the last CI build on `main` produced the APK. A local Gradle build 
 ## Option 1: let GitHub build it (easiest)
 
 Every push to `main` runs `.github/workflows/build.yml`. Its `android` job builds a release APK and publishes it as
-`gym-buddy.apk` on the [`latest` release](https://github.com/mahikshith/workout/releases/tag/latest).
+`gym-buddy.apk` on the [`latest` release](https://github.com/SRIMANSATWIK/GymBuddy/releases/tag/latest).
 
 To build any other branch: Actions, **Build**, Run workflow, pick the branch. The APK is attached to that run as the
 `gym-buddy-apk` artifact (only `main` updates the release). In a fork, enable Actions first (Actions tab, "I

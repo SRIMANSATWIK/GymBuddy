@@ -63,8 +63,8 @@ export function selfCheck() {
 // Which week of the plan this is (0-based, repeating over plan.weeks). Counted from when the plan was picked; older
 // saves without that date count from the first session logged on the plan, else from now.
 export function planWeek(plan: Plan, start: number | undefined, sessions: { planId?: string; startedAt: number }[] = [], now = Date.now()) {
-  const from = start ?? sessions.find((s) => s.planId === plan.id)?.startedAt ?? now;
-  const w = Math.max(0, Math.floor((now - from) / (7 * 86400000)));
+  const from = (Number.isFinite(start) ? start : undefined) ?? sessions.find((s) => s.planId === plan.id)?.startedAt ?? now;
+  const w = Math.max(0, Math.floor((now - from) / (7 * 86400000))) || 0; // a bad saved date counts as week 0, never NaN
   return w % Math.max(1, plan.weeks || 4);
 }
 
